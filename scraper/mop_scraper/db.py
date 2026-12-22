@@ -1,9 +1,9 @@
 """Database access for the scraper: a connection helper and the one bit of schema it owns.
 
-The FastAPI backend creates every table on startup (backend/app/db/schema.py). The scraper only
+The .NET backend creates every table on startup (backend/Data/Schema.cs). The scraper only
 makes sure dbo.scrape_schedule_settings has the last_run_* columns it writes, so it still works
 if it is set up before the API has started against a fresh database. Keep the DDL below in step
-with ensure_scrape_schedule_settings in backend/app/db/schema.py.
+with EnsureScrapeScheduleSettings in backend/Data/Schema.cs.
 """
 
 import logging

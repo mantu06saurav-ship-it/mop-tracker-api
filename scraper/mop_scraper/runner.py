@@ -1,6 +1,6 @@
 """Command-line scrape runner. Runs on a local Windows PC via Task Scheduler, separately from the
-Render-hosted FastAPI backend (headless Chromium needs more memory than the Render instance has);
-the two only share the SQL Server database.
+website (the .NET backend and frontend hosted on Plesk); the two only share the SQL Server
+database.
 
     python -m mop_scraper.runner --scheduled         # what Task Scheduler runs every 15 minutes
     python -m mop_scraper.runner                     # scrape every portal right now

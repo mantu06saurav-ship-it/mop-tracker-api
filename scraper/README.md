@@ -3,7 +3,7 @@
 A standalone command-line app that scrapes marketplace prices for MOP Tracker. It runs on a
 Windows PC, started by **Windows Task Scheduler**, and is separate from the other two projects:
 
-- [`../backend/`](../backend/): the FastAPI API, hosted on Render. It never scrapes.
+- [`../backend/`](../backend/): the ASP.NET Core (.NET 10) API, hosted on Plesk. It never scrapes.
 - [`../frontend/`](../frontend/): the Next.js web app.
 
 The scraper shares **no code** with the backend: only the SQL Server database. It reads products
@@ -61,7 +61,7 @@ change them if yours is elsewhere.
    python -m venv .venv
    .venv\Scripts\pip install -r requirements.txt
    .venv\Scripts\playwright install chromium
-   copy .env.example .env   # fill in the same DB_* values as the Render API
+   copy .env.example .env   # fill in the same database values as the website's appsettings
    ```
 3. Check it works without saving anything:
    ```powershell

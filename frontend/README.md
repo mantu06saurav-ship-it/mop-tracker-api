@@ -3,7 +3,8 @@
 A modern Next.js 16 (App Router, TypeScript, Tailwind v4, shadcn/ui) frontend for the MOP Tracker
 marketplace price-compliance console. This is a fresh visual design — it does not clone the old
 HTML/CSS of the legacy app — but covers the same insights and functionality end-to-end, talking to
-the separate FastAPI backend at `../backend` over HTTP.
+the ASP.NET Core backend at `../backend` over HTTP. In production it is built as static files
+that the backend serves from the same site (see `../README.md`).
 
 ## Stack
 
@@ -14,12 +15,16 @@ TanStack Query · Zustand · react-hook-form + zod · recharts · lucide-react �
 
 ```bash
 npm install
-copy .env.example .env.local   # set NEXT_PUBLIC_API_URL to your FastAPI backend's URL
+copy .env.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:8000/backend
 npm run dev                    # http://localhost:3000
 ```
 
-The backend must be running (see `../backend/README.md`) and its `CORS_ORIGINS`
-env var must include this app's origin (`http://localhost:3000` by default).
+The backend must be running (`dotnet run` in `../backend`, see `../backend/README.md`). Its
+`appsettings.Development.json` already allows this app's origin (`http://localhost:3000`).
+
+`npm run build` writes a static export to `out/` (`output: "export"` in `next.config.ts`), so
+no Next.js server runs in production; `../scripts/publish.ps1` builds it with
+`NEXT_PUBLIC_API_URL=/backend` and copies it into the backend's `wwwroot`.
 
 ## Auth model
 
@@ -51,7 +56,7 @@ endpoints currently lack server-side auth checks, inherited from the original ap
 ## Architecture notes
 
 - **No Next.js server-side data layer is used** — this is a client-rendered console. Every page is
-  a `"use client"` component fetching directly from the FastAPI backend via TanStack Query
+  a `"use client"` component fetching directly from the backend via TanStack Query
   (`src/lib/hooks/*`). There are no Next.js API routes, server actions, or route handlers; Next.js
   here is purely the app shell/router/bundler.
 - **Shared infrastructure** (`src/lib/`): `types.ts` (API response shapes), `api-client.ts` (axios

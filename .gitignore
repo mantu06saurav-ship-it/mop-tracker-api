@@ -21,3 +21,12 @@ frontend/tsconfig.tsbuildinfo
 scraper/logs/
 scraper/.env
 scraper/.venv/
+
+# .NET backend
+backend/bin/
+backend/obj/
+backend/appsettings.Production.json
+backend/logs/
+backend/wwwroot/
+publish/
+frontend/out/

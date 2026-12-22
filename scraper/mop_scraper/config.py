@@ -1,6 +1,6 @@
 """Scraper settings: only the database connection, read from scraper/.env (or the environment).
 
-The scraper shares nothing with the FastAPI backend but the SQL Server database, so it needs no
+The scraper shares nothing with the .NET backend but the SQL Server database, so it needs no
 JWT/SMTP settings and does not import any backend code.
 """
 

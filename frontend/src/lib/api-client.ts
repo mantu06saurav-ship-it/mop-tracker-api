@@ -1,7 +1,8 @@
 import axios, { type AxiosError } from "axios";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// "/backend" in the production build (same site as the .NET backend that serves these pages).
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/backend";
 
 export const apiClient = axios.create({
   baseURL: API_URL,
@@ -31,8 +32,8 @@ apiClient.interceptors.response.use(
   }
 );
 
-// FastAPI's own 422 validation-error responses send `detail` as an array of these — not the
-// plain string our own HTTPException(detail="...") calls send — so it has to be normalized to
+// 422 validation-error responses send `detail` as an array of these — not the plain string
+// other errors send — so it has to be normalized to
 // text before it can ever reach React state/JSX, or "Objects are not valid as a React child".
 interface ValidationErrorItem {
   msg?: string;

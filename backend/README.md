@@ -1,114 +1,132 @@
-# MOP Tracker API (Python / FastAPI)
+# MOP Tracker API (ASP.NET Core, .NET 10)
 
-A from-scratch Python port of the Node.js `MOP_TRACKER` app, paired with the **Next.js** frontend
-in `../frontend/`. The FastAPI service is API-only; the frontend is deployed as a separate
-web service from this same repository. The API reads/writes the **same MSSQL database**
-(`dbo.mop_data`, `dbo.mop_tracker`, `dbo.Users`, etc.) as the Node app, so both can point at the
-same server during a transition.
+The MOP Tracker web API. In production this one app serves the whole website:
 
-**Scraping does not run in the API.** The API (on Render) only serves data, uploads and the
-daily email. The marketplace scrapers are a separate app in [`../scraper/`](../scraper/README.md),
-run on a Windows PC by Task Scheduler; it shares only the database with this API.
+| Path | What |
+|---|---|
+| `/backend/...` | The JSON API (and uploaded avatars at `/backend/uploads/avatars/...`) |
+| everything else | The Next.js frontend, exported as static files into `wwwroot/` |
 
-Stack: **FastAPI** + **SQLAlchemy/pyodbc** (MSSQL) + **APScheduler** (daily email) +
-**openpyxl/pandas** (Excel) + **PyJWT/bcrypt** (auth).
+It uses the same SQL Server database (`dbo.mop_data`, `dbo.mop_tracker`, `dbo.Users`, …) as the
+scraper in [`../scraper/`](../scraper/README.md), which runs separately on a Windows PC via Task
+Scheduler. This API never scrapes. It also sends the daily snapshot email at the time set in the web app.
 
-## Setup
+Stack: ASP.NET Core minimal APIs · Dapper + Microsoft.Data.SqlClient · BCrypt.Net (existing
+password hashes keep working) · JWT (HS256) · ClosedXML (Excel) · MailKit (SMTP).
 
-Run the following commands from this `backend/` directory.
+## Layout
 
-```bash
-# 1. Create a virtualenv and install dependencies
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-pip install -r requirements.txt
+| Path | What it is |
+|---|---|
+| `Program.cs` | Startup: settings, services, static files, routes |
+| `Endpoints/` | The API routes (auth, users/seller mapping/scrape schedule, uploads, reports/email) |
+| `Services/` | Dashboard queries, audit, penalty report, Excel, email, daily-email scheduler |
+| `Data/Schema.cs` | Creates/upgrades every table on startup (no separate migration step) |
+| `Infrastructure/` | Settings, database helper, JWT/bcrypt, error responses, JSON format |
+| `web.config` | IIS / Plesk hosting settings |
 
-# 2. Install the MSSQL ODBC driver (not a pip package — a system driver)
-#    Download "ODBC Driver 17 (or 18) for SQL Server" from Microsoft and install it,
-#    or set DB_ODBC_DRIVER in .env to whatever driver name `odbcinst -q -d` shows on your machine.
+## Settings
 
-# 3. Configure environment
-copy .env.example .env
-#    Fill in JWT_SECRET (long random string — no default is used, unlike the Node app which
-#    fell back to "dev-secret-change-me"), DB_*, SMTP_*, CORS_ORIGINS (your Next.js origin).
+`appsettings.json` (committed) holds defaults only. The real values go in
+**`appsettings.Production.json`**, which is never committed:
 
-# 4. Run
-uvicorn app.main:app --reload --port 8000
+```powershell
+copy appsettings.Production.example.json appsettings.Production.json
+# then fill in Jwt:Secret (32+ random characters), Database:*, Smtp:*
 ```
 
-On startup the app creates/upgrades every table it needs (mirrors the Node app's
-`OBJECT_ID`/`ALTER TABLE` checks) — no separate migration step required, safe to point at a
-brand-new database.
+Any setting can also be given as an environment variable, e.g. `Database__Password`.
+
+| Setting | Meaning |
+|---|---|
+| `Jwt:Secret` | Signs login tokens. At least 32 characters. Changing it logs everyone out. |
+| `Jwt:ExpiresMinutes` | Login session length (default 480 = 8 h) |
+| `Database:Server`, `Port`, `Name`, `User`, `Password` | SQL Server connection |
+| `Smtp:Host`, `Port`, `User`, `Password`, `FromName` | Outgoing email (port 465 = SSL, otherwise STARTTLS) |
+| `CorsOrigins` | Comma-separated origins allowed from another site. Only needed for local development. |
+| `UploadsPath` | Avatar folder, relative to the app folder (default `uploads`) |
+
+## Run locally
+
+Needs the .NET 10 SDK.
+
+```powershell
+cd backend
+dotnet run            # http://localhost:8000/backend/health
+```
+
+Local runs (Development) read `appsettings.Production.json` too, and allow the frontend dev
+server (`http://localhost:3000`, see `../frontend/README.md`) via `appsettings.Development.json`.
 
 ## Endpoints
 
-Same paths as the Node app (so an existing Next.js integration or Postman collection ports over
-unchanged), grouped here by area:
+Same paths and JSON as before, under `/backend`:
 
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/password`, `POST /api/auth/avatar` |
-| Users | `GET /api/users`, `PUT /api/users/{id}` (Super Admin only) |
+| Users | `GET /api/users`, `PUT /api/users/{id}` (Super Admin) |
 | MOP data | `GET /mop-data-status`, `POST /upload-mop-data` |
-| Dashboard/reports | `GET /dashboard`, `GET /batches`, `GET /api/trends`, `GET /api/portal-breakdown`, `GET /api/compliance-daily`, `GET /report/download` |
+| Dashboard / reports | `GET /dashboard`, `GET /batches`, `GET /api/trends`, `GET /api/portal-breakdown`, `GET /api/compliance-daily`, `GET /report/download` |
 | Seller mapping | `GET/POST /api/seller-mapping`, `PUT/DELETE /api/seller-mapping/{id}`, `PUT /api/seller-mapping/{id}/email-toggle` |
 | Email | `GET/PUT /api/email-settings`, `POST /api/email-settings/send-now`, `POST /send-below-mop-report` |
-| Auto-scrape schedule | `GET/PUT /api/scrape-schedule` (Super Admin updates; authenticated users can view; includes the scraper PC's last run status) |
+| Auto-scrape schedule | `GET/PUT /api/scrape-schedule` (read by the scraper PC) |
 | Inventory | `GET /inventory-data-status`, `POST /upload-inventory-data`, `GET /inventory-data` |
 | SAP ZFG master data | `GET /latest-zfg-status`, `POST /upload-latest-zfg`, `GET /latest-zfg-data` |
 | Audit report | `GET /api/audit-report`, `GET /api/audit-report/download` |
 | Public catalog | `GET /api/products/public` |
+| Health | `GET /health` |
 
-Interactive docs at `/docs` once running.
+Errors come back as `{"detail": "..."}` (validation errors: `{"detail": [{"msg": "..."}]}`).
 
-## Scraping
+As in the original app, the upload, report and dashboard endpoints do not require a login. Add
+`await auth.RequireUserAsync(ctx)` / `RequireAdminAsync(ctx)` to them in `Endpoints/` if the site
+should not allow that.
 
-Scraping lives in [`../scraper/`](../scraper/README.md). This API only stores the Auto-Scrape
-schedule (`/api/scrape-schedule`) and returns the scraper's last run status from
-`dbo.scrape_schedule_settings`. Its APScheduler (`app/services/scheduler.py`) only runs the
-per-minute daily-email check.
+## Deploy on Plesk (Windows hosting)
 
-## Deploy on Render
+### 1. Build the folder to upload
 
-The repository-root `../render.yaml` defines both services. The API builds from this directory
-with Docker to install Microsoft's SQL Server ODBC driver (no Chromium — scraping is the separate
-`../scraper/` app); the Next.js service uses `../frontend/`
-as its root directory. The
-Blueprint wires `NEXT_PUBLIC_API_URL` to the API's public URL .
-After the frontend service gets its public URL, add it to the API service's `CORS_ORIGINS` environment variable and redeploy the API. Sync the Blueprint after pushing changes to create or update both services.
+On a PC with the .NET 10 SDK and Node.js, from the repository root:
 
-## Deliberate differences from the Node app
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\publish.ps1
+```
 
-- **The API does not serve pages.** The Next.js interface lives in `../frontend/` and runs as a
-  separate web service from this repository.
-- **No hardcoded credential fallbacks.** The Node app's `DB_CONFIG`/`SMTP_CONFIG` defaulted to
-  real production values baked into `server.js` if env vars were unset. This app requires every
-  secret (`JWT_SECRET`, `DB_*`, `SMTP_*`) to be set via `.env` — it will fail to start otherwise.
-  **Rotate those credentials** if they're still live; they were exposed in the Node source.
-- **Auth is applied uniformly** to every data-mutating admin route (seller mapping, email
-  settings, user management). The Node app left `/upload-mop-data`, `/upload-inventory-data`,
-  `/upload-latest-zfg`, and `/send-below-mop-report` completely unauthenticated;
-  this port keeps that as-is too **for exact behavioural parity** — tighten this (add
-  `Depends(get_current_user)`/`Depends(require_admin)` in those route files) before exposing the
-  API beyond a trusted internal network.
-- **Email settings request body uses JSON arrays** (`toEmails: string[]`) instead of the Node
-  app's comma-joined string column value — more natural for a Next.js client; still stored the
-  same way in `dbo.email_settings` (comma-joined) for compatibility with existing data.
-- **Scraping moved off the web host.** The Node app (and this API at first) scraped inside the
-  web process, with a browser-recycle-every-40-records workaround for Render's memory limit; the
-  scrapers are now the separate `../scraper/` app on a Windows PC, and the "Run scraping" controls
-  were removed from the frontend.
-- **Inventory/ZFG upload column aliases** (`app/core/constants.py` →
-  `INVENTORY_FIELD_DEFS`/`LATEST_ZFG_FIELD_DEFS`) are reasonable defaults inferred from the DB
-  schema, not the Node app's literal alias lists (those weren't fully recoverable from source).
-  Adjust them to match your actual Excel export headers if uploads report false "missing
-  column" errors.
-- **`/debug/scrape-one`** (a manual single-FSN Flipkart debug helper in the Node app) was not
-  ported — it was a developer convenience, not something a production Next.js frontend calls.
+This builds the frontend, publishes this API **self-contained** for `win-x64` (the server does not
+need .NET 10 installed), and puts both in `publish\`. `backend\appsettings.Production.json` must
+exist first; it is copied into the folder.
 
-## Known environment note
+### 2. Plesk settings (once)
 
-This was developed/tested against **Python 3.14**. `requirements.txt` uses lower-bound (`>=`)
-version pins rather than exact pins on purpose — pandas/pyodbc/etc. need a recent enough release
-to ship a prebuilt wheel for very new Python versions; exact old pins can force a from-source
-build that fails without Visual Studio build tools installed.
+1. **Websites & Domains** → your domain → **Hosting Settings**: make sure the site runs on IIS
+   (Windows hosting). The server needs the *ASP.NET Core Module* (part of the ASP.NET Core
+   Hosting Bundle). Most Plesk Windows servers have it; if the site later shows
+   "HTTP Error 500.19" or "500.0 ANCM", ask the host to install the .NET Hosting Bundle.
+2. **Dedicated IIS Application Pool** (if offered): turn it on, and set **.NET CLR version** to
+   *No Managed Code*.
+3. **Application pool → Idle timeout**: set to 0 (or as high as allowed), and enable
+   "Always running" if offered. Otherwise IIS stops the app when nobody uses the site, and the
+   **daily snapshot email is not sent** until someone opens the site again.
+4. **File Manager → httpdocs → uploads** (after the first upload): give the application pool
+   user *Modify* permission (Plesk: **Change Permissions**, or *Hosting Settings → Additional
+   write/modify permissions*), so profile pictures can be saved.
+
+### 3. Upload
+
+Upload the **contents** of `publish\` into the site's `httpdocs` folder (Plesk File Manager
+upload a zip and extract it, or FTP). On later deployments, overwrite the files but **keep the
+server's `uploads\` folder** (users' profile pictures) and its `appsettings.Production.json` if
+you changed it on the server.
+
+Plesk can lock `MopTracker.Api.exe` while the site runs. If files cannot be overwritten, upload an
+empty file named `app_offline.htm` to `httpdocs` first, upload the new files, then delete
+`app_offline.htm`.
+
+### 4. Check
+
+- `https://your-domain/backend/health` → `{"status":"ok"}`
+- `https://your-domain/` → the login page
+
+If the site shows an error page, set `stdoutLogEnabled="true"` in `httpdocs\web.config`, reload
+the site, and read `httpdocs\logs\stdout_*.log` (set it back to `false` afterwards).

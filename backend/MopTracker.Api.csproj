@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MopTracker.Api</RootNamespace>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- Local-only folders that must never be compiled or published from source. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);uploads/**;logs/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="MailKit" Version="5.2.0" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Real settings for the Plesk site: created locally, never committed (see README). -->
+    <Content Update="appsettings.Production.json" CopyToPublishDirectory="PreserveNewest" Condition="Exists('appsettings.Production.json')" />
+    <Content Update="appsettings.Production.example.json;appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+</Project>
