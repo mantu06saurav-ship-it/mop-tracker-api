@@ -113,6 +113,21 @@ _EVAL_JS = r"""
         }
     }
 
+    // ---- price element fallback ----
+    // Flipkart's hashed class names change often; when the price selectors miss
+    // (price then comes from JSON-LD), find the "₹<price>" element itself so the
+    // MRP fallbacks below can search around it.
+    if (!priceEl && result.price) {
+        const want = parseFloat(String(result.price).replace(/[^\d.]/g, ""));
+        if (want) {
+            priceEl = Array.from(document.querySelectorAll("div, span")).find((el) => {
+                if (el.children.length) return false;
+                const t = textOf(el);
+                return /^₹\s?[\d,]+(\.\d+)?$/.test(t) && parseFloat(t.replace(/[^\d.]/g, "")) === want;
+            }) || null;
+        }
+    }
+
     // ---- mrp helpers ----
     const priceNum = result.price ? parseFloat(String(result.price).replace(/[^\d.]/g, "")) : null;
     const validateMrp = (mrpVal) => {
@@ -127,7 +142,7 @@ _EVAL_JS = r"""
 
     // ---- mrp direct selector ----
     if (!result.mrp) {
-        const el = document.querySelector("div.v1zwn21m");
+        const el = document.querySelector("div.v1zwn21m, div.v1zwn21o.v1zwn21");
         const t = textOf(el).replace(/[₹,\s]/g, "");
         if (t && /^\d{2,}$/.test(t)) {
             const v = validateMrp(t);
