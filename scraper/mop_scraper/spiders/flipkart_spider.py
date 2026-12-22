@@ -23,12 +23,14 @@ _EVAL_JS = r"""
     const cleanSeller = (raw) => {
         if (!raw) return null;
         let s = String(raw).trim();
-        s = s.replace(/^(Fulfilled by|Sold by)\s+/i, "");
+        s = s.replace(/^(Fulfilled|Sold)\s*by\s*:?\s*/i, "");
         const m = s.match(/\d\.\d/);
         if (m) s = s.slice(0, m.index).trim();
-        s = s.replace(/\s*See other sellers.*$/i, "");
+        s = s.replace(/\s*\|?\s*(See other sellers|Show all sellers).*$/i, "");
         s = s.trim();
-        return s || null;
+        // Never accept site navigation/footer text as a seller name.
+        if (!s || /become a seller|^sellers?$|show all sellers|see other sellers/i.test(s)) return null;
+        return s;
     };
 
     const textOf = (el) => (el && el.textContent ? el.textContent.trim() : "");
@@ -255,46 +257,41 @@ _EVAL_JS = r"""
     // ---- seller ----
     if (!result.seller) {
         let sellerText = null;
-        const seeOther = Array.from(document.querySelectorAll("*")).find(
-            (el) => textOf(el).toLowerCase() === "see other sellers"
-        );
-        if (seeOther) {
+        // 1. Current layout (Dec 2026): "Sold By <name>" next to "4.8 • N years with
+        //    Flipkart | Show all sellers". Take the smallest element starting with
+        //    "Sold By"/"Fulfilled by" so we get the name, not the whole card.
+        const byLabel = Array.from(document.querySelectorAll("body *"))
+            .map((el) => textOf(el))
+            .filter((t) => /^(Sold|Fulfilled)\s*by\b/i.test(t) && t.length < 200 && cleanSeller(t))
+            .sort((a, b) => a.length - b.length);
+        if (byLabel.length) sellerText = byLabel[0];
+        // 2. Older layout: seller name + rating above a "See other sellers" link.
+        if (!sellerText) {
+            const seeOther = Array.from(document.querySelectorAll("*")).find(
+                (el) => /^(see other sellers|show all sellers)$/i.test(textOf(el))
+            );
             let p = seeOther;
             for (let i = 0; i < 3 && p; i++) {
                 p = p.parentElement;
-                if (p) {
-                    const t = textOf(p);
-                    if (t.length < 200 && /\d\.\d/.test(t)) {
-                        sellerText = t;
-                        break;
-                    }
+                const t = textOf(p);
+                if (p && t.length < 200 && /\d\.\d/.test(t) && cleanSeller(t)) {
+                    sellerText = t;
+                    break;
                 }
             }
         }
         if (!sellerText) {
-            const el = Array.from(document.querySelectorAll("*")).find((el) => /^Fulfilled by\s+/i.test(textOf(el)) && textOf(el).length < 120);
-            if (el) sellerText = textOf(el);
-        }
-        if (!sellerText) {
-            const el = document.querySelector('[data-testid*="seller" i], [aria-label*="seller" i], [id*="seller" i]');
-            const t = textOf(el);
-            if (t && t.length < 100) sellerText = t;
-        }
-        if (!sellerText) {
-            const a = document.querySelector('a[href*="seller" i], a[href*="/str/" i], a[href*="storeid" i], a[href*="spotlight" i]');
-            if (a) sellerText = textOf(a);
-        }
-        if (!sellerText) {
-            sellerText = firstNonEmpty(["#sellerName span", "div._1RLviY", "span._1RLviY"]);
+            const t = firstNonEmpty(["#sellerName span", "div._1RLviY", "span._1RLviY"]);
+            if (cleanSeller(t)) sellerText = t;
         }
         if (!sellerText) {
             const el = Array.from(document.querySelectorAll("*")).find((el) => textOf(el) === "Seller");
-            if (el && el.nextElementSibling) sellerText = textOf(el.nextElementSibling);
+            if (el && el.nextElementSibling && cleanSeller(textOf(el.nextElementSibling))) {
+                sellerText = textOf(el.nextElementSibling);
+            }
         }
-        if (!sellerText) {
-            const el = Array.from(document.querySelectorAll("*")).find((el) => /^Sold by\s+/i.test(textOf(el)));
-            if (el) sellerText = textOf(el);
-        }
+        // No generic a[href*="seller"] fallback: it matched the footer's
+        // "Become a Seller" link on every product.
         result.seller = cleanSeller(sellerText);
     }
 
