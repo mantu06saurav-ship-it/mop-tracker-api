@@ -3,7 +3,7 @@ from sqlalchemy import text
 
 from app.core.constants import MOP_DATA_HEADER_ALIASES
 from app.db.session import get_conn
-from app.scraping.utils import parse_price
+from app.core.parsing import parse_price
 from app.services.excel_service import get_value, has_any_alias, read_excel
 
 router = APIRouter(tags=["mop-data"])

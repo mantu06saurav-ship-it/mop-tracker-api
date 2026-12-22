@@ -34,7 +34,7 @@ UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 async def lifespan(app: FastAPI):
     ensure_all_tables()
 
-    # Scraping does not run in this process (see app/scraping/runner.py); this only drives the
+    # Scraping does not run in this process (it is the separate scraper/ app, run by Windows Task Scheduler); this only drives the
     # daily snapshot email.
     from app.services.scheduler import start_scheduler
 

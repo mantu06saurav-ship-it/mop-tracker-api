@@ -1,5 +1,5 @@
-# API service (what Render installs). Scraping runs on a separate Windows PC — its extra
-# dependencies are in requirements-scraper.txt.
+# API service (what Render installs). The scraper is a separate app (../scraper) with its own
+# requirements.txt.
 fastapi>=0.115.0
 uvicorn[standard]>=0.30.6
 pydantic>=2.9.2

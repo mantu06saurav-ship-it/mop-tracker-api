@@ -1,10 +1,11 @@
-"""Command-line scrape runner — scraping runs on a local Windows PC via Task Scheduler instead of
-inside the Render-hosted API (headless Chromium needs more memory than the Render instance has).
+"""Command-line scrape runner. Runs on a local Windows PC via Task Scheduler, separately from the
+Render-hosted FastAPI backend (headless Chromium needs more memory than the Render instance has);
+the two only share the SQL Server database.
 
-    python -m app.scraping.runner --scheduled         # what Task Scheduler runs every 15 minutes
-    python -m app.scraping.runner                     # scrape every portal right now
-    python -m app.scraping.runner --portal myntra --portal ajio
-    python -m app.scraping.runner --portal amazon --limit 5 --dry-run
+    python -m mop_scraper.runner --scheduled         # what Task Scheduler runs every 15 minutes
+    python -m mop_scraper.runner                     # scrape every portal right now
+    python -m mop_scraper.runner --portal myntra --portal ajio
+    python -m mop_scraper.runner --portal amazon --limit 5 --dry-run
 
 `--scheduled` keeps the web app's Auto-Scrape schedule (Manage Users → Auto-Scrape, stored in
 dbo.scrape_schedule_settings) authoritative: each invocation looks up the most recent scheduled
@@ -14,7 +15,7 @@ invocations, and a slot missed while the PC was off runs as soon as it's back on
 
 Every portal is crawled one after another under a single batch_id, exactly like the API's old
 all-portals sweep, so batches and the dashboard read the results unchanged. Logs go to
-`backend/logs/scraper-YYYY-MM-DD.log` (kept 14 days).
+`scraper/logs/scraper-YYYY-MM-DD.log` (kept 14 days).
 """
 
 import argparse
@@ -24,20 +25,17 @@ import os
 import sys
 import time
 from datetime import datetime, timedelta
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 
-from app.core.constants import AUTO_SCRAPE_PORTALS
-from app.db.schema import ensure_scrape_schedule_settings
-from app.db.session import get_conn
+from mop_scraper.config import AUTO_SCRAPE_PORTALS, SCRAPER_DIR
+from mop_scraper.db import ensure_scrape_schedule_settings, get_conn
 
 logger = logging.getLogger("mop_tracker.runner")
 
 IST = ZoneInfo("Asia/Kolkata")
-BACKEND_DIR = Path(__file__).resolve().parents[2]
-LOG_DIR = BACKEND_DIR / "logs"
+LOG_DIR = SCRAPER_DIR / "logs"
 LOG_RETENTION_DAYS = 14
 _SUMMARY_MAX_LEN = 500  # dbo.scrape_schedule_settings.last_run_summary
 
@@ -206,7 +204,7 @@ class LogOnlyPipeline:
     """--dry-run replacement for MopTrackerPipeline: logs each item instead of inserting it."""
 
     def process_item(self, item, spider):
-        from app.services.job_store import job_store
+        from mop_scraper.job_store import job_store
 
         row = dict(item)
         logger.info(
@@ -259,13 +257,13 @@ async def _crawl_portals(batch_id: str, portal_records: dict[str, list[dict]], d
     from scrapy.crawler import CrawlerRunner
     from scrapy.utils.defer import deferred_to_future
 
-    from app.scraping.settings import SCRAPY_SETTINGS
-    from app.scraping.spiders.ajio_spider import AjioSpider
-    from app.scraping.spiders.amazon_spider import AmazonSpider
-    from app.scraping.spiders.flipkart_spider import FlipkartSpider
-    from app.scraping.spiders.myntra_spider import MyntraSpider
-    from app.scraping.spiders.snapdeal_spider import SnapdealSpider
-    from app.services.job_store import job_store
+    from mop_scraper.settings import SCRAPY_SETTINGS
+    from mop_scraper.spiders.ajio_spider import AjioSpider
+    from mop_scraper.spiders.amazon_spider import AmazonSpider
+    from mop_scraper.spiders.flipkart_spider import FlipkartSpider
+    from mop_scraper.spiders.myntra_spider import MyntraSpider
+    from mop_scraper.spiders.snapdeal_spider import SnapdealSpider
+    from mop_scraper.job_store import job_store
 
     spiders = {
         "flipkart": FlipkartSpider,
@@ -310,7 +308,7 @@ async def _crawl_portals(batch_id: str, portal_records: dict[str, list[dict]], d
 
 def run_sweep(portals: list[str], limit: int | None, dry_run: bool) -> tuple[str, str]:
     """Scrapes `portals` one after another under one batch_id. Returns (status, summary)."""
-    from app.services.job_store import job_store
+    from mop_scraper.job_store import job_store
 
     portal_records = {}
     for portal in portals:
@@ -339,7 +337,7 @@ def run_sweep(portals: list[str], limit: int | None, dry_run: bool) -> tuple[str
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m app.scraping.runner", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="python -m mop_scraper.runner", description=__doc__.split("\n\n")[0])
     parser.add_argument("--scheduled", action="store_true", help="run only if a scheduled time (web app Auto-Scrape settings) is due")
     parser.add_argument("--portal", action="append", choices=AUTO_SCRAPE_PORTALS, help="portal to scrape (repeatable; default: all)")
     parser.add_argument("--limit", type=int, help="scrape at most N products per portal (for testing)")
@@ -353,7 +351,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        # Only the table this runner adds columns to; the API creates everything else on startup.
+        # Only the table this runner adds columns to; the backend API creates everything else.
         with get_conn() as conn:
             ensure_scrape_schedule_settings(conn)
         _clear_stale_running()

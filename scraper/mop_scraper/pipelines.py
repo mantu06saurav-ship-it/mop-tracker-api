@@ -13,8 +13,8 @@ import logging
 
 from sqlalchemy import text
 
-from app.db.session import get_conn
-from app.services.job_store import job_store
+from mop_scraper.db import get_conn
+from mop_scraper.job_store import job_store
 
 logger = logging.getLogger("mop_tracker.pipeline")
 

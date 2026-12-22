@@ -1,7 +1,7 @@
 """Per-minute check that fires the daily snapshot email once `send_time` has passed for the day.
 
-The auto-scrape sweep no longer runs in this process: scraping moved to a local Windows PC
-(`python -m app.scraping.runner --scheduled` via Task Scheduler), which reads the same
+The auto-scrape sweep does not run in this process: the separate scraper/ app runs on a local
+Windows PC (`python -m mop_scraper.runner --scheduled` via Task Scheduler) and reads the same
 dbo.scrape_schedule_settings times that admins edit in the web app.
 """
 

@@ -8,7 +8,7 @@ from app.db.session import get_conn
 from app.schemas.misc import ScrapeScheduleRequest
 
 # The schedule is only stored here. The Windows Task Scheduler scrape runner
-# (app/scraping/runner.py) reads it on every check and writes the last_run_* columns back.
+# (scraper/mop_scraper/runner.py) reads it on every check and writes the last_run_* columns back.
 
 router = APIRouter(prefix="/api/scrape-schedule", tags=["scrape schedule"])
 _TIME_RE = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")

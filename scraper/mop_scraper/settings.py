@@ -1,5 +1,5 @@
 """Scrapy settings, used as a plain dict passed to CrawlerRunner (no scrapy.cfg project needed
-since crawls are launched in-process from the FastAPI app, not via the `scrapy` CLI).
+since crawls are launched in-process by mop_scraper.runner, not via the `scrapy` CLI).
 
 BROWSER_LAUNCH_ARGS mirrors the Node app's Render-free-tier hardening: `--disable-dev-shm-usage`
 avoids Chromium crashing on containers with a tiny /dev/shm, `--no-sandbox` is required because
@@ -29,13 +29,13 @@ SCRAPY_SETTINGS = {
     "RETRY_ENABLED": True,
     "RETRY_TIMES": 2,
     "ITEM_PIPELINES": {
-        "app.scraping.pipelines.MopTrackerPipeline": 300,
+        "mop_scraper.pipelines.MopTrackerPipeline": 300,
     },
     "DOWNLOAD_HANDLERS": {
         "http": "scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler",
         "https": "scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler",
     },
-    "PLAYWRIGHT_ABORT_REQUEST": "app.scraping.utils.should_abort_request",
+    "PLAYWRIGHT_ABORT_REQUEST": "mop_scraper.utils.should_abort_request",
     "PLAYWRIGHT_BROWSER_TYPE": "chromium",
     "PLAYWRIGHT_LAUNCH_OPTIONS": {
         "headless": True,

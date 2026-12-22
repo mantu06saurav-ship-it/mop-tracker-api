@@ -18,4 +18,6 @@ frontend/.env.local
 frontend/.env.*.local
 frontend/.vercel/
 frontend/tsconfig.tsbuildinfo
-backend/logs/
+scraper/logs/
+scraper/.env
+scraper/.venv/

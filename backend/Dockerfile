@@ -16,7 +16,7 @@ RUN apt-get update \
     && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
     && rm -rf /var/lib/apt/lists/*
 
-# API-only dependencies: scraping (Scrapy + Playwright/Chromium) runs on a separate Windows PC,
+# API only: the scraper (Scrapy + Playwright/Chromium) is the separate ../scraper app on a Windows PC,
 # so no browser is installed in this image.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

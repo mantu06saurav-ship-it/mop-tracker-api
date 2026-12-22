@@ -7,8 +7,8 @@ the shared Playwright context) rather than a simple GET.
 
 import scrapy
 
-from app.scraping.items import ScrapedItem
-from app.scraping.utils import (
+from mop_scraper.items import ScrapedItem
+from mop_scraper.utils import (
     base_result,
     close_failed_page,
     close_page,
@@ -16,7 +16,7 @@ from app.scraping.utils import (
     parse_price,
     price_status,
 )
-from app.services.job_store import job_store
+from mop_scraper.job_store import job_store
 
 _EVAL_JS = r"""
 (requestedCode) => {

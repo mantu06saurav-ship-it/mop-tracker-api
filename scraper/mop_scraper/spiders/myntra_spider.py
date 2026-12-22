@@ -13,9 +13,9 @@ import random
 
 import scrapy
 
-from app.scraping.items import ScrapedItem
-from app.scraping.utils import base_result, parse_price, price_status
-from app.services.job_store import job_store
+from mop_scraper.items import ScrapedItem
+from mop_scraper.utils import base_result, parse_price, price_status
+from mop_scraper.job_store import job_store
 
 USER_AGENTS = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "

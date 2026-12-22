@@ -1,5 +1,5 @@
 """In-memory scrape-job registry — deliberately not persisted, mirrors the Node app's
-`const jobs = {}`. Lives inside one scrape-runner process (app/scraping/runner.py), where the
+`const jobs = {}`. Lives inside one scrape-runner process (mop_scraper/runner.py), where the
 spiders and the DB pipeline update a batch's done/error/insert counters for its run summary.
 """
 

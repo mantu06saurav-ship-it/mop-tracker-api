@@ -1,12 +1,6 @@
 USER_ROLES = ["Super Admin", "Manager", "Viewer"]
 ADMIN_ROLES = ["Super Admin"]
 
-AUTO_SCRAPE_PORTALS = ["flipkart", "amazon", "myntra", "snapdeal", "ajio"]
-DEFAULT_PINCODE = "110001"
-
-BROWSER_PORTALS = {"flipkart", "ajio"}
-BROWSER_RECYCLE_EVERY = 40
-
 AVATAR_MIME_EXT = {
     "image/png": "png",
     "image/jpeg": "jpg",
