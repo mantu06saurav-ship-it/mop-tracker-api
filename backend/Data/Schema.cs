@@ -69,6 +69,13 @@ public sealed class Schema(Db db, ILogger<Schema> logger)
             await AddColumnIfMissing(conn, "mop_tracker", "image_url", "NVARCHAR(1000)");
             await AddColumnIfMissing(conn, "mop_tracker", "inventory_status", "VARCHAR(30)");
         }
+        // The scraper keeps one row per product per day and finds today's row by these
+        // columns (scraper/mop_scraper/pipelines.py); keep in step with scraper/mop_scraper/db.py.
+        await conn.ExecuteAsync("""
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes
+                           WHERE name = 'IX_mop_tracker_portal_code_scraped_at' AND object_id = OBJECT_ID('dbo.mop_tracker'))
+                CREATE INDEX IX_mop_tracker_portal_code_scraped_at ON dbo.mop_tracker (portal, code, scraped_at)
+            """);
     }
 
     private async Task EnsureMopData(SqlConnection conn)

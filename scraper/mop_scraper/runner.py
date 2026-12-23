@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import text
 
 from mop_scraper.config import AUTO_SCRAPE_PORTALS, SCRAPER_DIR
-from mop_scraper.db import ensure_scrape_schedule_settings, get_conn
+from mop_scraper.db import ensure_mop_tracker_index, ensure_scrape_schedule_settings, get_conn
 
 logger = logging.getLogger("mop_tracker.runner")
 
@@ -302,7 +302,7 @@ async def _crawl_portals(batch_id: str, portal_records: dict[str, list[dict]], d
         logger.info("%s: done in %.1f min: %s", portal, minutes, line)
         summaries.append(line)
     if after.get("db_error"):
-        logger.error("Last database insert error: %s", after["db_error"])
+        logger.error("Last database save error: %s", after["db_error"])
     return summaries if not failures else summaries + [f"FAILED: {', '.join(failures)}"]
 
 
@@ -351,9 +351,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        # Only the table this runner adds columns to; the backend API creates everything else.
+        # Only the schema this runner relies on; the backend API creates everything else.
         with get_conn() as conn:
             ensure_scrape_schedule_settings(conn)
+        try:
+            with get_conn() as conn:
+                ensure_mop_tracker_index(conn)
+        except Exception as exc:  # noqa: BLE001 — saving still works without it, just slower
+            logger.warning("Could not create the mop_tracker index: %s", exc)
         _clear_stale_running()
         portals = args.portal or AUTO_SCRAPE_PORTALS
         record_state = not args.dry_run

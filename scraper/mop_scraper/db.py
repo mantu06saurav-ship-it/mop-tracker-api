@@ -1,9 +1,9 @@
 """Database access for the scraper: a connection helper and the one bit of schema it owns.
 
 The .NET backend creates every table on startup (backend/Data/Schema.cs). The scraper only
-makes sure dbo.scrape_schedule_settings has the last_run_* columns it writes, so it still works
-if it is set up before the API has started against a fresh database. Keep the DDL below in step
-with EnsureScrapeScheduleSettings in backend/Data/Schema.cs.
+makes sure dbo.scrape_schedule_settings has the last_run_* columns it writes, and that
+dbo.mop_tracker has the index its per-day upsert looks rows up by, so it still works if it is
+set up before the API has started. Keep the DDL below in step with backend/Data/Schema.cs.
 """
 
 import logging
@@ -79,6 +79,24 @@ def ensure_scrape_schedule_settings(conn) -> None:
             IF NOT EXISTS (SELECT 1 FROM dbo.scrape_schedule_settings WHERE id = 1)
                 INSERT INTO dbo.scrape_schedule_settings (id, enabled, times)
                 VALUES (1, 1, N'00:00,06:00,12:00,18:00')
+            """
+        )
+    )
+
+
+MOP_TRACKER_INDEX = "IX_mop_tracker_portal_code_scraped_at"
+
+
+def ensure_mop_tracker_index(conn) -> None:
+    """Index for the pipeline's "today's row for this product" lookup (see pipelines.py)."""
+    if not _table_exists(conn, "mop_tracker"):
+        return
+    conn.execute(
+        text(
+            f"""
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes
+                           WHERE name = '{MOP_TRACKER_INDEX}' AND object_id = OBJECT_ID('dbo.mop_tracker'))
+                CREATE INDEX {MOP_TRACKER_INDEX} ON dbo.mop_tracker (portal, code, scraped_at)
             """
         )
     )
